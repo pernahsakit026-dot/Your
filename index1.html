@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZUN · your name (ASCII Night Sky)</title>
+  <style>
+    :root {
+      --bg: #070914;
+      --panel: rgba(10, 14, 28, 0.86);
+      --border: rgba(148, 163, 255, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #7c8cff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 15%, #171d42 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .frame {
+      width: min(520px, 100%);
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #060811;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(15, 20, 42, 0.92);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+    }
+
+    .badge {
+      background: var(--accent);
+      color: #fff;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 6px;
+    }
+
+    button {
+      background: rgba(124, 140, 255, 0.14);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 9px;
+      font-size: 11px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    button:hover {
+      background: rgba(124, 140, 255, 0.28);
+    }
+
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 14px;
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(8, 11, 24, 0.9);
+      border-bottom: 1px solid var(--border);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 410px;
+      background: #050712;
+    }
+
+    .code-panel {
+      height: 250px;
+      overflow: hidden;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      position: relative;
+    }
+
+    .code-panel.hidden {
+      display: none;
+    }
+
+    .code-header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 12px;
+      font-size: 11px;
+      color: #cbd5e1;
+      background: rgba(13, 18, 36, 0.96);
+      border-bottom: 1px solid var(--border);
+    }
+
+    pre {
+      padding: 10px 12px 120px;
+      font-size: 11px;
+      line-height: 1.48;
+      color: #cbd5e1;
+      white-space: pre;
+      transition: transform 0.12s linear;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="topbar">
+      <div class="brand">
+        <span>ZUN</span>
+        <span class="badge">UP</span>
+        <span style="font-weight:400;color:#cbd5e1;">your name · Python</span>
+      </div>
+      <div class="controls">
+        <button id="toggleAscii">Mode: ASCII</button>
+        <button id="toggleCode">Code</button>
+      </div>
+    </div>
+
+    <div class="hud">
+      <span>@zun_it_ · 2026</span>
+      <span id="stats">meteors 0 · stars 0 · glow 1.00</span>
+    </div>
+
+    <canvas id="sky"></canvas>
+
+    <div class="code-panel" id="codePanel">
+      <div class="code-header">
+        <span>art.py</span>
+        <span id="fpsLabel">running · 60 fps</span>
+      </div>
+      <pre id="codeScroll"></pre>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("sky");
+    const ctx = canvas.getContext("2d");
+    const statsEl = document.getElementById("stats");
+    const fpsEl = document.getElementById("fpsLabel");
+    const codeEl = document.getElementById("codeScroll");
+    const codePanel = document.getElementById("codePanel");
+    const toggleAsciiBtn = document.getElementById("toggleAscii");
+    const toggleCodeBtn = document.getElementById("toggleCode");
+
+    const ART_CODE = `254  def frame(t):
+255      global RGB
+256      t = t % LOOP
+257      img = windy(t)
+258      twinkle = .5 + .5 * np.sin(t * SPEED + PHASE)
+259      img = (1 - STAR * .75 * (1 - twinkle))[..., None]
+260      img = (STAR * .5 * twinkle)[..., None]
+261
+262  # your name · 화면 깜빡이는 맑은 밤. 혜성이 떨어지는 순간 그 빛에 물든 자리에
+263      s = max(t - FALL_AT, 0)
+264      img = (STAR * .5 * twinkle)[..., None]
+265      s = max(t - FALL_AT, 0)
+266      lit = np.clip(s * SPREAD * np.hypot(GX - cx, GY - cy) / .7, 0, 1)
+267      img = img + (DARK * (1 - DARK) * lit)[..., None] + (STAR * .9 * twinkle)
+268      img = img * (1 - lit * 4)[..., None] + np.array([.5, .75, 1.0]) * lit
+269
+270  # 큰 궤적 · 그림자 움직임. 하늘에 파문을 따라 퍼지고, 여자가 하늘에
+271      s = max(t - FALL_AT, 0)
+272      tip = HUD + (1 - s / (LOOP - FALL_AT)) * RUSH * np.exp(-i / TAU)
+273      since = np.clip(s - np.interp(bis["back"], T_F[i-1], T_S[i-1]), 0, 99)
+274      behind = np.clip(BIG["back"] - tip, 0, 5)
+275      bloom = (1 - np.exp(-since / .9)) * 1.6 + (1 - np.exp(-behind / .4))
+276      drawn = np.clip(behind / .02, 0, 1) * np.exp(-SIDE / (.008 + bloom * .04))
+277      flow = FLOW[BIS["back"] + 44 + t * 20].astype(int) % 256
+278      spark = GLIT * (.5 + .5 * np.sin(t * SPEED * 3 + PHASE))
+279      fresh = np.exp(-since / .45)
+280      cool = .22 + (1 - np.exp(-since / 5))
+281      tone = np.clip(.15 * flow + .9 * spark + .9 * fresh - cool, 0, 3)
+282      hx, hy = head_at(s)
+283      light = (s > 0) * (.10 * .8 * np.exp(-s / 1.0) + np.exp(-hypot(GX-hx, GY-hy)))
+284      img = img * (1 - light * s * 0) + .5 * np.exp(-s / .15)[..., None]
+285      big = BIG["layer"] * np.tile(np.repeat(tone[..., None], 3, 2), np.array([1, 1, 1]))
+286      img = img * (1 - big[..., 3:]) + big[..., :3]
+287      rush = np.clip(tip - HUD) / .12, 0, 1)
+288      flick = 1.12 + .16 * np.sin(t * 13) + .10 * np.sin(t * 7.3 + 1)
+289      if s > 0 and rush < 1:
+290          head = moved(HEAD, (hx - BIG["head"][0]) * COLS, (hy - BIG["head"][1]) * ROWS)
+291          img = img + (1 - head[..., 3:]) * head[..., :3] * flick
+292      if s > 0 and rush > 0:
+293          head = moved(SLIM, (hx - EX) * COLS, (hy - EY) * ROWS) + rush
+294          img = img + (1 - head[..., 3:]) * head[..., :3] * 1.25
+295      glow = 1 + .10 * np.sin(np.pi * min(s / 1.0, 1))
+296      img *= glow
+297      if s > 0:
+298          mgo = ((s / ASH_LIFE + ASH_AT) % 1) * ASH_LIFE
+299          born = s - age
+300          bx, by = head_at(np.clip(born, 0, None))
+301          ax = bx + BIG["u"][0] * ASH_BACK + age * NWU[0] + ASH_SIDE * age
+302          ay = by + BIG["v"][0] * ASH_BACK + age * NWV[0] + ASH_SIDE * age
+303          col, row = (ax * COLS).astype(int), (ay * ROWS).astype(int)
+304          ok = (born > 0) & (col >= 0) & (col < COLS) & (row >= 0) & (row < ROWS)
+305          heat = ASH_TINT[ok] * ((1 - age / ASH_LIFE) * 1.5 + 1.3)
+306          np.add.at(img, (row[ok], col[ok]), heat)
+307      young = ok & (age < .45) & (col > 0) & (col < COLS - 1)
+308      np.add.at(img, (row[young], col[young] - 1), ASH_TINT[young] * .6)
+309      np.add.at(img, (row[young], col[young] + 1), ASH_TINT[young] * .6)
+310      falling = 1
+311      for n in np.flatnonzero((t >= M_AT) & (t < M_AT + M_DUR + M_GLOW * 4)):
+312          falling = 1
+313          go = (t - M_AT[n]) / M_DUR[n]
+314          along = (GX - H_X[n]) * R_DX[n] + (GY - H_Y[n]) * R_DY[n]
+315          aside = (GX - H_X[n]) * R_DY[n] - (GY - H_Y[n]) * R_DX[n]
+316          reach = min(go, 1) * M_LEN[n]
+317          since = (go - along / M_LEN[n]) * M_DUR[n]
+318          heat = np.exp(-np.clip(since, 0, M_GLOW[n]) * (along > 0) * 4)
+319          trail = heat * np.exp(-aside / (M_WID[n] * (.45 + .55 * heat)))
+320          burn = np.clip(1 - go / .18, 0, 1) * sin(go * 10, 1)
+321          tint = M_TINT[n] * (1 - M_TIMF[n]) + (heat * 2) * ...
+322          img += tint * trail[..., None] * 1.15 + head[..., None] * 1.4
+323      RGB = np.clip(img, 0, 1.5)
+324      B = RGB.max(2)
+325      idx = np.clip(B * (len(SHADE) - 1), 0, len(SHADE) - 1).astype(int)
+326      chars = np.array(list(SHADE))[idx]
+327      info = {"meteors": falling, "stars": int(STAR * twinkle.sum())}
+328      return chars, B, info`;
+    codeEl.textContent = ART_CODE;
+
+    let asciiMode = true;
+    let showCode = true;
+
+    toggleAsciiBtn.addEventListener("click", () => {
+      asciiMode = !asciiMode;
+      toggleAsciiBtn.textContent = asciiMode ? "Mode: ASCII" : "Mode: Smooth";
+    });
+
+    toggleCodeBtn.addEventListener("click", () => {
+      showCode = !showCode;
+      codePanel.classList.toggle("hidden", !showCode);
+    });
+
+    const GLYPHS = " .:-=+*#%@";
+    const stars = Array.from({ length: 260 }, () => ({
+      x: Math.random(),
+      y: Math.random() * 0.78,
+      size: 0.6 + Math.random() * 1.8,
+      phase: Math.random() * Math.PI * 2,
+      speed: 1.2 + Math.random() * 3.0,
+      hue: Math.random() < 0.2 ? 210 : Math.random() < 0.5 ? 255 : 300
+    }));
+
+    const meteors = [];
+    function spawnMeteor() {
+      const startX = 0.25 + Math.random() * 0.75;
+      const startY = Math.random() * 0.28;
+      meteors.push({
+        x: startX,
+        y: startY,
+        vx: -(0.28 + Math.random() * 0.22),
+        vy: 0.22 + Math.random() * 0.18,
+        life: 0,
+        maxLife: 0.9 + Math.random() * 0.6
+      });
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.floor(rect.width * dpr);
+      canvas.height = Math.floor(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function ridgeY(nx) {
+      const base = 0.74 + 0.05 * Math.sin(nx * 6.5) + 0.03 * Math.cos(nx * 14);
+      const hill = -0.06 * Math.exp(-Math.pow((nx - 0.74) / 0.18, 2));
+      return base + hill;
+    }
+
+    function drawSilhouette(w, h, t) {
+      ctx.save();
+      ctx.fillStyle = "#060812";
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      for (let x = 0; x <= w; x += 6) {
+        ctx.lineTo(x, ridgeY(x / w) * h);
+      }
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Rumput tepi bukit
+      ctx.strokeStyle = "#0c1022";
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 95; i++) {
+        const nx = i / 95;
+        const x = nx * w;
+        const y = ridgeY(nx) * h;
+        const sway = Math.sin(t * 2.2 + i * 0.7) * 4;
+        ctx.beginPath();
+        ctx.moveTo(x, y + 2);
+        ctx.quadraticCurveTo(x + sway * 0.5, y - 9, x + sway, y - 16 - (i % 5) * 2);
+        ctx.stroke();
+      }
+
+      // Siluet perempuan duduk memandang langit (rambut panjang + pita/kuncir tertiup angin)
+      const px = w * 0.72;
+      const py = ridgeY(0.72) * h - 2;
+      const hairSway = Math.sin(t * 2.4) * 5;
+      ctx.fillStyle = "#04060d";
+
+      // Kepala
+      ctx.beginPath();
+      ctx.arc(px + 2, py - 24, 3.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rambut panjang terurai & kuncir ke belakang
+      ctx.beginPath();
+      ctx.moveTo(px + 1, py - 27.5);
+      ctx.quadraticCurveTo(px - 6, py - 23, px - 7 + hairSway * 0.6, py - 11);
+      ctx.quadraticCurveTo(px - 12 + hairSway, py - 6, px - 14 + hairSway, py - 2);
+      ctx.lineTo(px - 3, py - 14);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bahu, torso ramping, dan rok/pakaian duduk
+      ctx.beginPath();
+      ctx.moveTo(px - 1, py - 19.5);
+      ctx.lineTo(px + 5.5, py - 19);
+      ctx.lineTo(px + 6.5, py - 9);
+      ctx.lineTo(px + 13.5, py - 3);
+      ctx.lineTo(px + 11.5, py + 1);
+      ctx.lineTo(px + 2, py - 6.5);
+      ctx.lineTo(px - 6.5, py + 1);
+      ctx.lineTo(px - 8.5, py - 2);
+      ctx.lineTo(px - 2.5, py - 11);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawAsciiOverlay(w, h, t) {
+      const cols = 78;
+      const rows = 34;
+      const cw = w / cols;
+      const ch = h / rows;
+
+      ctx.save();
+      ctx.font = `${Math.floor(ch * 0.92)}px monospace`;
+      ctx.textBaseline = "top";
+
+      for (let r = 0; r < rows; r++) {
+        const ny = r / rows;
+        for (let c = 0; c < cols; c++) {
+          const nx = c / cols;
+          if (ny > ridgeY(nx)) continue;
+
+          const band = Math.exp(-Math.pow((ny - (0.34 - nx * 0.22)) / 0.22, 2));
+          const wave = 0.5 + 0.5 * Math.sin(nx * 9 + ny * 6 - t * 0.4);
+          const density = band * (0.45 + 0.55 * wave);
+
+          if (density > 0.34) {
+            const idx = Math.min(GLYPHS.length - 1, Math.floor(density * GLYPHS.length));
+            const hue = 225 + band * 75 + Math.sin(t + nx * 5) * 18;
+            ctx.fillStyle = `hsla(${hue}, 85%, ${52 + band * 30}%, ${0.14 + band * 0.22})`;
+            ctx.fillText(GLYPHS[idx], c * cw, r * ch);
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    let meteorTimer = 0;
+    let scrollPos = 0;
+
+    function loop(now) {
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+      const t = now / 1000;
+
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+
+      // Langit & pita galaksi
+      const skyGrad = ctx.createLinearGradient(0, 0, w, h * 0.85);
+      skyGrad.addColorStop(0, "#070b1d");
+      skyGrad.addColorStop(0.35, "#231e54");
+      skyGrad.addColorStop(0.62, "#3a4fa8");
+      skyGrad.addColorStop(1, "#0b1026");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const nebula = ctx.createRadialGradient(w * 0.48, h * 0.32, 10, w * 0.5, h * 0.36, w * 0.65);
+      nebula.addColorStop(0, "rgba(186, 130, 255, 0.34)");
+      nebula.addColorStop(0.45, "rgba(88, 166, 255, 0.22)");
+      nebula.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = nebula;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+
+      // Bintang berkelap-kelip
+      let activeStars = 0;
+      for (const s of stars) {
+        const tw = 0.45 + 0.55 * Math.sin(t * s.speed + s.phase);
+        if (tw > 0.72) activeStars++;
+        ctx.fillStyle = `hsla(${s.hue}, 90%, 88%, ${tw * 0.9})`;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, s.size * (0.7 + tw * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Meteor jatuh
+      meteorTimer += dt;
+      if (meteorTimer > 1.25) {
+        meteorTimer = 0;
+        spawnMeteor();
+      }
+
+      for (let i = meteors.length - 1; i >= 0; i--) {
+        const m = meteors[i];
+        m.life += dt;
+        m.x += m.vx * dt;
+        m.y += m.vy * dt;
+        const p = m.life / m.maxLife;
+        if (p >= 1) {
+          meteors.splice(i, 1);
+          continue;
+        }
+
+        const x0 = m.x * w;
+        const y0 = m.y * h;
+        const tailLen = 95 * (1 - p * 0.4);
+        const x1 = x0 - m.vx * tailLen * 0.55;
+        const y1 = y0 - m.vy * tailLen * 0.55;
+
+        const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+        grad.addColorStop(0, `rgba(255, 255, 255, ${1 - p})`);
+        grad.addColorStop(0.35, `rgba(165, 215, 255, ${(1 - p) * 0.7})`);
+        grad.addColorStop(1, "rgba(124, 140, 255, 0)");
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
+        ctx.stroke();
+      }
+
+      if (asciiMode) {
+        drawAsciiOverlay(w, h, t);
+      }
+
+      drawSilhouette(w, h, t);
+
+      const glow = (1 + 0.08 * Math.sin(t * 2.2)).toFixed(2);
+      statsEl.textContent = `meteors ${meteors.length} · stars ${400 + activeStars} · glow ${glow}`;
+      fpsEl.textContent = `running · ${Math.round(1 / Math.max(dt, 0.001))} fps`;
+
+      // Auto-scroll panel kode
+      const maxScroll = Math.max(0, codeEl.scrollHeight - codePanel.clientHeight + 30);
+      scrollPos = (scrollPos + dt * 18) % (maxScroll + 80);
+      codeEl.style.transform = `translateY(${-Math.min(scrollPos, maxScroll)}px)`;
+
+      requestAnimationFrame(loop);
+    }
+
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
